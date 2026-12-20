@@ -34,11 +34,11 @@ beforeAll(async () => {
   await connectDB();
   app = require('../src/app');
   request = supertest(app);
-});
+}, 180000); // first run downloads the in-memory MongoDB binary
 
 afterAll(async () => {
   await mongoose.disconnect();
-  await mongod.stop();
+  await mongod?.stop();
 });
 
 beforeEach(async () => {
