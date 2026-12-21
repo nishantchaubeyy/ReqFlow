@@ -5,6 +5,10 @@ Requests are executed **on the server** behind an SSRF guard, so the backend can
 never be coaxed into reaching internal addresses. JWT auth, collections, saved
 requests and a searchable, replayable request history.
 
+> **Live demo (deployed on the college server):** `REPLACE_WITH_YOUR_URL`
+> — register an account and try it directly; see
+> [Live demo — college server](#live-demo--college-server) for details.
+
 ## Features
 
 - **Accounts** — register/login with JWT sessions (1 h expiry), bcrypt-hashed
@@ -31,6 +35,130 @@ requests and a searchable, replayable request history.
 | Database | MongoDB via Mongoose 8 |
 | Auth     | JWT (1 h expiry), bcrypt cost 12 |
 | Tests    | Jest + Supertest + mongodb-memory-server |
+
+## How it works
+
+### What happens when you press **Send**
+
+This is the full path of one request — the single most important flow to
+understand in this project:
+
+```
+React UI ──HTTP──▶ Express API ──SSRF guard──▶ target server
+   ▲                    │                          │
+   └── JSON response ◀──┴──── history record ◀─────┘
+```
+
+1. **UI → API.** The Request Builder collects method, URL, query params,
+   headers and JSON body, then the axios service sends
+   `POST /api/execute` with the JWT in the `Authorization` header.
+2. **Gatekeeping middleware.** Auth middleware verifies the JWT and attaches
+   `req.user`; the rate limiter allows 60 executions/min/user; the validator
+   checks method, URL length, header count and body size *before* any
+   outbound call is made.
+3. **SSRF guard (`services/urlGuard.js`).** The URL is parsed and only
+   `http(s)` with no embedded credentials is accepted. The hostname is
+   DNS-resolved and **every** returned IP is checked against loopback,
+   private, link-local, unique-local, carrier-NAT and multicast ranges.
+   Redirects are followed manually (max 5) and each hop is re-checked; at
+   TCP-connect time the IP is verified once more, which defeats DNS
+   rebinding.
+4. **Executor (`services/executeRequest.js`).** Axios sends the real request
+   with a 10 s default / 30 s max timeout; the response body is capped at
+   1 MB (a `truncated` flag marks cut-off bodies).
+5. **History.** The execution is saved (sensitive headers like
+   `Authorization` masked first), so it can be searched and replayed later.
+6. **Response → UI.** The API replies with status, duration, size, headers
+   and body; the Response Viewer renders them with a status colour badge.
+
+### How login works
+
+Register hashes the password with bcrypt (cost 12) — the plain password is
+never stored. Login compares the hash and returns a JWT (HS256, 1 h expiry).
+The client keeps the token in `localStorage`; an axios interceptor attaches
+it to every call, and any `401` sends the user back to the login page. The
+`passwordHash` field has `select: false` and is deleted from every serialised
+user object, so it can never leak through the API by accident.
+
+### Code layers (request path through the backend)
+
+| Layer | Folder | Responsibility — in one line |
+|-------|--------|------------------------------|
+| Routes | `server/src/routes/` | Map URLs to a controller; nothing else |
+| Middleware | `server/src/middleware/` | auth (JWT), rateLimit, validate, errorHandler |
+| Controllers | `server/src/controllers/` | Read input → call services → shape the JSON reply |
+| Services | `server/src/services/` | Pure logic: `urlGuard` (SSRF), `executeRequest` |
+| Models | `server/src/models/` | Mongoose schemas + validation (the database shape) |
+| Utils | `server/src/utils/` | `ApiError`, header masking helpers |
+
+Each layer only talks to the one below it, which is what makes the API easy
+to test: tests hit the routes with Supertest and the logic runs unchanged.
+
+## Database design
+
+Four MongoDB collections (one Mongoose model each). Relationships:
+
+```
+User 1 ──── * Collection 1 ──── * Request      (saved requests)
+User 1 ──── * History                          (every executed request)
+```
+
+Every document also carries MongoDB's `_id` plus `createdAt` / `updatedAt`
+timestamps (History keeps only `createdAt`), so they are not repeated below.
+
+### `users`
+
+| Column | Type | Rules | Meaning |
+|--------|------|-------|---------|
+| `name` | String | required, 2–60 chars, trimmed | Display name |
+| `email` | String | required, **unique**, lowercased, format-checked | Login identity |
+| `passwordHash` | String | required, `select: false` | bcrypt (cost 12) hash; never returned by the API |
+
+**Indexes:** `email` (unique).
+
+### `collections`
+
+| Column | Type | Rules | Meaning |
+|--------|------|-------|---------|
+| `name` | String | required, 1–80 chars | Collection name, unique **per user** |
+| `owner` | ObjectId | required → `users` | Who created it (all queries are scoped by this) |
+| `description` | String | ≤ 300 chars, default `""` | Optional note |
+
+**Indexes:** `{ owner, name }` (unique) — a user can't have two collections
+with the same name; `owner` for listing.
+
+### `requests` (saved requests inside a collection)
+
+| Column | Type | Rules | Meaning |
+|--------|------|-------|---------|
+| `collection` | ObjectId | required → `collections` | Where the request is saved |
+| `owner` | ObjectId | required → `users` | Ownership check without joins |
+| `name` | String | required, ≤ 120 chars | Request label shown in the sidebar |
+| `method` | String | enum `GET / POST / PUT / DELETE` | HTTP verb |
+| `url` | String | required, ≤ 2048 chars | Target URL |
+| `headers` | Map\<String\> | ≤ 30 entries, key ≤ 100, value ≤ 500 chars | Custom request headers |
+| `body` | Mixed | JSON only, ≤ 100 KB (controller-enforced) | Request body |
+
+### `history` (one record per executed request)
+
+| Column | Type | Rules | Meaning |
+|--------|------|-------|---------|
+| `owner` | ObjectId | required → `users` | Record belongs to the sender |
+| `method`, `url` | String | required | What was requested (enough to replay it) |
+| `requestHeaders` | Map\<String\> | sensitive headers **masked before saving** | Snapshot of the request |
+| `requestBody` | Mixed | nullable | Snapshot of the body |
+| `status` | Number | `0` = network error / timeout | HTTP status returned |
+| `durationMs` | Number | | How long the call took |
+| `sizeBytes` | Number | | Response size |
+| `responseBody` | Mixed | stored up to 1 MB | Response body for replay/view |
+| `truncated` | Boolean | default `false` | Body was longer than 1 MB |
+| `error` | String | default `""` | Error text when the call failed |
+
+**Indexes:** `{ owner, createdAt ↓ }` (history list order),
+`{ owner, method }` (method filter).
+
+Every read and write is filtered by `owner`, so one user can never see or
+delete another user's data even by guessing IDs.
 
 ## Project structure
 
@@ -135,12 +263,37 @@ All routes are under `/api`. Authenticated routes need
 - Rate limits: 100 auth attempts / 15 min / IP, 60 executions / min / user.
 - helmet, strict CORS allowlist, JSON body limit, JWT 1 h expiry, bcrypt 12.
 
-## Demo
+## Live demo — college server
 
-Live deployment used for review: the API is exposed from a local machine with a
-Cloudflare quick tunnel (`cloudflared tunnel --url http://localhost:5000`), so
-no cloud hosting is required and the server never opens inbound ports.
-Demo URL is time-limited and re-generated per run.
+**URL:** `REPLACE_WITH_YOUR_URL`
+
+ReqFlow is deployed on the college server. Nothing about the deployment
+changes the code — it is the same `server/` and `client/` you see in this
+repository, just with environment variables pointed at the server:
+
+| Piece | Where it runs | Notes |
+|-------|---------------|-------|
+| React client | Built with `npm run build`, the static `dist/` is served from the college server | Built with `VITE_API_URL` set to the deployed API |
+| Express API | Node on the college server (`server/`, port 5000) | `MONGO_URI`, `JWT_SECRET`, `CORS_ORIGIN` come from its `.env` |
+| MongoDB | On the same server | Holds the four collections described above |
+
+### 5-minute review walkthrough
+
+A suggested order if you want to try everything quickly (any public test API
+works as a target, e.g. `https://jsonplaceholder.typicode.com`):
+
+1. **Register** an account → you land in the workspace, JWT stored, name in
+   the header.
+2. **Send a GET** to `https://jsonplaceholder.typicode.com/todos/1` →
+   200 badge with status, time, size; tabs for body and headers.
+3. **Send a POST** with a small JSON body → 201 Created; the request now
+   exists in history automatically.
+4. Try `http://127.0.0.1/` as the URL → the SSRF guard rejects it with a
+   clear `SSRF_BLOCKED` error (the point of the design).
+5. **Save** the working request into a new collection from the response
+   panel; rename/delete the collection in the sidebar.
+6. Open **History** → search by URL text, filter by method, click **Replay**
+   on any row, then delete one record or clear all (type-to-confirm).
 
 ### Screenshots
 
@@ -166,7 +319,8 @@ Demo URL is time-limited and re-generated per run.
 - Body editor supports JSON only (no form-data / raw XML).
 - No password reset / e-mail verification — out of scope for this milestone.
 - Response bodies are capped at 1 MB and requests at 30 s by design.
-- Quick-tunnel demo URLs are ephemeral; a permanent URL needs a domain.
+- The live demo depends on the college server staying up, and the URL is an
+  IP/host address, not a custom domain.
 
 ## AI-assisted development (CodeZero)
 
@@ -182,9 +336,22 @@ in Section 24 of the project documentation.
 
 ## Deployment notes
 
-- `cd client && npm run build` → static `dist/` for any static host; point
-  `VITE_API_URL` at the deployed API at build time.
-- Run `server/` on any Node host (Render, Railway, a VPS…). Set a strong
-  `JWT_SECRET`, restrict `CORS_ORIGIN`, and run behind TLS.
+How this instance on the college server was produced (same steps reproduce it
+anywhere):
+
+1. `cd client && npm run build` with `VITE_API_URL` pointed at the deployed
+   API → static `dist/`, served from the server.
+2. `cd server && npm ci && npm start` on the Node host (port 5000), with the
+   server `.env` set: `MONGO_URI`, a strong `JWT_SECRET`, and `CORS_ORIGIN`
+   restricted to the demo's own origin.
+3. MongoDB runs on the same host; the four collections are created
+   automatically by Mongoose on first write.
+
+For any other host (Render, Railway, a VPS…): identical steps — build the
+client, run `server/`, set the three env keys above, and put it behind TLS.
+
+- A time-limited alternative when no server is available: expose the local API
+  with a Cloudflare quick tunnel (`cloudflared tunnel --url
+  http://localhost:5000`) — no inbound ports needed, URL re-generated per run.
 - History growth is unbounded by design of this milestone; add a TTL index or
   scheduled cleanup before production scale.
