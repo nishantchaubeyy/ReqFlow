@@ -138,9 +138,13 @@ All routes are under `/api`. Authenticated routes need
 Live deployment used for review: the API is exposed from a local machine with a
 Cloudflare quick tunnel (`cloudflared tunnel --url http://localhost:5000`), so
 no cloud hosting is required and the server never opens inbound ports.
-Demo URL is time-limited and re-generated per run; a short walkthrough video
-and screenshots of the UI go here (register → build a request → response →
-save to collection → replay from history).
+Demo URL is time-limited and re-generated per run.
+
+### Screenshots
+
+**GET request — 200 OK through the server-side executor**
+
+![GET request returning 200 OK with JSON response](docs/screenshots/get-request-200.png)
 
 ## Known limitations
 
