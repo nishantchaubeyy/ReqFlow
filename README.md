@@ -146,6 +146,14 @@ Demo URL is time-limited and re-generated per run.
 
 ![GET request returning 200 OK with JSON response](docs/screenshots/get-request-200.png)
 
+**POST request — 201 Created with a JSON body sent from the body editor**
+
+![POST request returning 201 Created with the created resource](docs/screenshots/post-request-201.png)
+
+**Response headers tab — raw headers returned by the target server**
+
+![Response headers for the 201 Created response](docs/screenshots/post-response-headers.png)
+
 **History — every executed request is stored and can be replayed or deleted**
 
 ![History panel listing GET requests with 200 status badges](docs/screenshots/history-panel.png)
