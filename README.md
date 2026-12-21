@@ -146,6 +146,10 @@ Demo URL is time-limited and re-generated per run.
 
 ![GET request returning 200 OK with JSON response](docs/screenshots/get-request-200.png)
 
+**History — every executed request is stored and can be replayed or deleted**
+
+![History panel listing GET requests with 200 status badges](docs/screenshots/history-panel.png)
+
 ## Known limitations
 
 - History growth has no automatic cleanup yet (documented above).
