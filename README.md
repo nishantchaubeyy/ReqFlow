@@ -5,6 +5,23 @@ Requests are executed **on the server** behind an SSRF guard, so the backend can
 never be coaxed into reaching internal addresses. JWT auth, collections, saved
 requests and a searchable, replayable request history.
 
+## Features
+
+- **Accounts** — register/login with JWT sessions (1 h expiry), bcrypt-hashed
+  passwords, rate-limited auth endpoints.
+- **Request builder** — all HTTP methods, URL, query params, headers, JSON
+  body; executed server-side with a live response viewer (status, time,
+  size, headers, pretty JSON body).
+- **SSRF-protected executor** — the server refuses loopback/private/link-local
+  targets, re-checks every redirect hop and re-verifies the IP at TCP connect
+  (DNS-rebinding safe).
+- **Collections & saved requests** — organise requests into collections,
+  rename, edit and delete.
+- **History** — every execution is recorded (sensitive headers masked),
+  searchable and filterable, one-click **replay**, delete single or all.
+- **Tests** — Jest + Supertest API tests and urlGuard unit tests run against
+  an in-memory MongoDB (no external services needed).
+
 ## Stack
 
 | Layer    | Tech |
@@ -115,6 +132,31 @@ All routes are under `/api`. Authenticated routes need
   before history is stored; `Set-Cookie` never leaves the executor.
 - Rate limits: 100 auth attempts / 15 min / IP, 60 executions / min / user.
 - helmet, strict CORS allowlist, JSON body limit, JWT 1 h expiry, bcrypt 12.
+
+## Demo
+
+Live deployment used for review: the API is exposed from a local machine with a
+Cloudflare quick tunnel (`cloudflared tunnel --url http://localhost:5000`), so
+no cloud hosting is required and the server never opens inbound ports.
+Demo URL is time-limited and re-generated per run; a short walkthrough video
+and screenshots of the UI go here (register → build a request → response →
+save to collection → replay from history).
+
+## Known limitations
+
+- History growth has no automatic cleanup yet (documented above).
+- Body editor supports JSON only (no form-data / raw XML).
+- No password reset / e-mail verification — out of scope for this milestone.
+- Response bodies are capped at 1 MB and requests at 30 s by design.
+- Quick-tunnel demo URLs are ephemeral; a permanent URL needs a domain.
+
+## AI-assisted development (Code0)
+
+Development was done in VS Code with the Code0 extension assisting with
+understanding, generation, refactoring and testing. Every AI suggestion was
+reviewed and independently verified (running tests, checking responses,
+reading docs). Activities are documented in
+[docs/CODE0-ACTIVITIES.md](docs/CODE0-ACTIVITIES.md).
 
 ## Deployment notes
 
