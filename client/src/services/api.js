@@ -1,7 +1,11 @@
 import axios from 'axios';
 
+const apiOrigin = import.meta.env.VITE_API_ORIGIN?.replace(/\/+$/, '');
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
+  baseURL: apiOrigin
+    ? `${apiOrigin}/api`
+    : import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
 });
 
 // Attach the JWT to every call; bounce to login when it expires.

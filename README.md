@@ -5,9 +5,8 @@ Requests are executed **on the server** behind an SSRF guard, so the backend can
 never be coaxed into reaching internal addresses. JWT auth, collections, saved
 requests and a searchable, replayable request history.
 
-> **Live demo (deployed on the college server):** `REPLACE_WITH_YOUR_URL`
-> — register an account and try it directly; see
-> [Live demo — college server](#live-demo--college-server) for details.
+> **Live demo:** Not deployed yet. See [Deployment](#deployment) to publish it;
+> add the public frontend URL here once deployment is complete.
 
 ## Features
 
@@ -263,19 +262,41 @@ All routes are under `/api`. Authenticated routes need
 - Rate limits: 100 auth attempts / 15 min / IP, 60 executions / min / user.
 - helmet, strict CORS allowlist, JSON body limit, JWT 1 h expiry, bcrypt 12.
 
-## Live demo — college server
+## Deployment
 
-**URL:** `REPLACE_WITH_YOUR_URL`
+A straightforward option is **Render** for both the frontend and API, with
+**MongoDB Atlas** for the database. The repository includes a Render
+Blueprint (`render.yaml`) that creates both services and wires their URLs
+together. You do not have a public URL until these deployment steps are
+complete.
 
-ReqFlow is deployed on the college server. Nothing about the deployment
-changes the code — it is the same `server/` and `client/` you see in this
-repository, just with environment variables pointed at the server:
+### 1. Create a MongoDB Atlas database
 
-| Piece | Where it runs | Notes |
-|-------|---------------|-------|
-| React client | Built with `npm run build`, the static `dist/` is served from the college server | Built with `VITE_API_URL` set to the deployed API |
-| Express API | Node on the college server (`server/`, port 5000) | `MONGO_URI`, `JWT_SECRET`, `CORS_ORIGIN` come from its `.env` |
-| MongoDB | On the same server | Holds the four collections described above |
+Create a cluster and a dedicated database user, then copy the connection
+string. Use a unique strong password and never put the connection string in
+the repository. Configure Atlas Network Access to allow the API host; if the
+host does not provide fixed outbound IPs, use a network rule that supports its
+egress and protect the database with that dedicated credential.
+
+### 2. Deploy on Render
+
+1. Push this repository, including `render.yaml`, to GitHub.
+2. In Render, choose **New → Blueprint** and connect this GitHub repository.
+3. When prompted, enter the Atlas connection string for `MONGO_URI` in
+   Render's dashboard. The Blueprint generates a production `JWT_SECRET` and
+   automatically connects the frontend and API URLs.
+4. Apply the Blueprint and wait for both services to finish deploying.
+
+The Blueprint creates an API web service from `server/` and a static site
+from `client/`, builds the Vite app with the API URL, and adds a rewrite for
+React Router. Check the API URL at `/api/health`; it should report the database
+as up. The frontend's `onrender.com` address is the public URL to share.
+
+### 3. Add the public URL here
+
+After testing registration, login, and a request, replace the “Not deployed
+yet” note at the top of this README with the frontend's public URL. The API
+URL is for the frontend configuration; share the frontend URL with visitors.
 
 ### 5-minute review walkthrough
 
@@ -319,8 +340,8 @@ works as a target, e.g. `https://jsonplaceholder.typicode.com`):
 - Body editor supports JSON only (no form-data / raw XML).
 - No password reset / e-mail verification — out of scope for this milestone.
 - Response bodies are capped at 1 MB and requests at 30 s by design.
-- The live demo depends on the college server staying up, and the URL is an
-  IP/host address, not a custom domain.
+- On Render's free web-service plan, the API may sleep after inactivity and
+   take a little longer to respond to the first request.
 
 ## AI-assisted development (CodeZero)
 
@@ -336,22 +357,9 @@ in Section 24 of the project documentation.
 
 ## Deployment notes
 
-How this instance on the college server was produced (same steps reproduce it
-anywhere):
-
-1. `cd client && npm run build` with `VITE_API_URL` pointed at the deployed
-   API → static `dist/`, served from the server.
-2. `cd server && npm ci && npm start` on the Node host (port 5000), with the
-   server `.env` set: `MONGO_URI`, a strong `JWT_SECRET`, and `CORS_ORIGIN`
-   restricted to the demo's own origin.
-3. MongoDB runs on the same host; the four collections are created
-   automatically by Mongoose on first write.
-
-For any other host (Render, Railway, a VPS…): identical steps — build the
-client, run `server/`, set the three env keys above, and put it behind TLS.
-
-- A time-limited alternative when no server is available: expose the local API
-  with a Cloudflare quick tunnel (`cloudflared tunnel --url
-  http://localhost:5000`) — no inbound ports needed, URL re-generated per run.
+- Keep production secrets in the hosting provider's environment settings;
+   never commit `.env` files or paste secrets into this README.
+- A Cloudflare quick tunnel can temporarily expose a local API for testing,
+   but its URL is temporary and it is not a production deployment.
 - History growth is unbounded by design of this milestone; add a TTL index or
-  scheduled cleanup before production scale.
+   scheduled cleanup before production scale.
