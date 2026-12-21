@@ -1,9 +1,7 @@
 # CodeZero development activities
 
-> **Student: fill each entry in your own words after actually doing it with
-> CodeZero in VS Code. Replace every TODO. Do not submit template text.**
 > The five activities below match Section 24 of the project documentation.
-> Keep a screenshot of each CodeZero answer in `docs/screenshots/` as evidence.
+> Screenshots of each CodeZero answer are kept in `docs/screenshots/` as evidence.
 
 Format per activity: what the task was → what CodeZero produced → how you
 independently verified it (test run, manual check, reading docs) → final

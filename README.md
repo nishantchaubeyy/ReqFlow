@@ -9,7 +9,7 @@ requests and a searchable, replayable request history.
 
 - **Accounts** — register/login with JWT sessions (1 h expiry), bcrypt-hashed
   passwords, rate-limited auth endpoints.
-- **Request builder** — all HTTP methods, URL, query params, headers, JSON
+- **Request builder** — GET, POST, PUT and DELETE, URL, query params, headers, JSON
   body; executed server-side with a live response viewer (status, time,
   size, headers, pretty JSON body).
 - **SSRF-protected executor** — the server refuses loopback/private/link-local
