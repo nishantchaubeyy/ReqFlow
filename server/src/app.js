@@ -15,7 +15,9 @@ const app = express();
 
 app.set('trust proxy', 1);
 app.use(helmet());
-app.use(cors({ origin: env.corsOrigin.split(',').map((s) => s.trim()), credentials: false }));
+const corsOrigins = env.corsOrigin.split(',').map((s) => s.trim());
+// "*" means allow any origin; a comma list is matched exactly.
+app.use(cors({ origin: corsOrigins.includes('*') ? true : corsOrigins, credentials: false }));
 app.use(express.json({ limit: '200kb' }));
 
 // Health check (NFR-05): 200 when API and DB are up, 503 when the DB is down.
