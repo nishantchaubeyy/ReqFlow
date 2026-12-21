@@ -53,7 +53,9 @@ reqflow/
 │       ├── models/       # User, Collection, Request, History
 │       ├── routes/       # /api router tree
 │       ├── services/     # urlGuard (SSRF), executeRequest
-│       └── utils/        # ApiError, header masking
+│       ├── utils/        # ApiError, header masking
+│       ├── app.js        # Express app (middleware + routes, exportable for tests)
+│       └── server.js     # bootstrap: connects DB, starts listening
 └── SPEC.md          # Build spec: layout, palette, behaviours, checklist
 ```
 
@@ -166,13 +168,17 @@ Demo URL is time-limited and re-generated per run.
 - Response bodies are capped at 1 MB and requests at 30 s by design.
 - Quick-tunnel demo URLs are ephemeral; a permanent URL needs a domain.
 
-## AI-assisted development (Code0)
+## AI-assisted development (CodeZero)
 
-Development was done in VS Code with the Code0 extension assisting with
-understanding, generation, refactoring and testing. Every AI suggestion was
-reviewed and independently verified (running tests, checking responses,
-reading docs). Activities are documented in
-[docs/CODE0-ACTIVITIES.md](docs/CODE0-ACTIVITIES.md).
+Development was done in VS Code with the **CodeZero** extension (Frigga Labs)
+assisting with understanding, generation, refactoring and testing, alongside
+other AI coding assistants. Every AI suggestion was reviewed and independently
+verified (running tests, checking responses, reading docs). The layer map
+above (routes → controllers → services → models) was cross-checked with a
+CodeZero repo exploration on 2026-12-21 and matched this structure exactly.
+Activities are logged in
+[docs/CODE0-ACTIVITIES.md](docs/CODE0-ACTIVITIES.md) — one entry per activity
+in Section 24 of the project documentation.
 
 ## Deployment notes
 
