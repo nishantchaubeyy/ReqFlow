@@ -83,23 +83,27 @@ async function assertSafeHost(hostname) {
 }
 
 // Custom DNS lookup used by the HTTP agents: re-checks IPs at connection time (anti DNS-rebinding).
-function safeLookup(connectOptions, callback) {
-  const { hostname } = connectOptions;
-  dns.lookup(hostname, { all: true, verbatim: true }, (err, records) => {
-    if (err) return callback(err);
-    const list = Array.isArray(records) ? records : [records];
-    const safe = list.filter((r) => !ipBlocklisted(r.address));
-    if (!safe.length) {
-      const e = new Error('Target host resolves to a blocked (private or internal) address');
-      e.code = 'FORBIDDEN';
-      return callback(e);
-    }
-    const pick = safe[0];
-    if (connectOptions.family === 4 || connectOptions.all === undefined) {
-      if (connectOptions.all === undefined) return callback(null, pick.address, net.isIP(pick.address));
-    }
-    callback(null, safe);
-  });
+// Node calls custom lookups as lookup(hostname, options, callback) (PDF §19.2).
+function safeLookup(hostname, options, callback) {
+  if (typeof options === 'function') {
+    callback = options;
+    options = {};
+  }
+  // dns here is the promises API: await it, the callback arg is Node's, not ours.
+  dns.lookup(hostname, { all: true, verbatim: true })
+    .then((records) => {
+      const list = Array.isArray(records) ? records : [records];
+      const safe = list.filter((r) => !ipBlocklisted(r.address));
+      if (!safe.length) {
+        const e = new Error('Target host resolves to a blocked (private or internal) address');
+        e.code = 'FORBIDDEN';
+        return callback(e);
+      }
+      if (options && options.all) return callback(null, safe);
+      const pick = safe[0];
+      callback(null, pick.address, net.isIP(pick.address));
+    })
+    .catch((err) => callback(err));
 }
 
 // Full guard used before each outgoing attempt (including each redirect hop).
