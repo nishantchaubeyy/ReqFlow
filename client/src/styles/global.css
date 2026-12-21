@@ -16,6 +16,9 @@
   --s3: 24px;
   --s4: 32px;
   --s5: 48px;
+  --purple: #a371f7;
+  --shadow-1: 0 1px 3px rgba(1, 4, 9, 0.4);
+  --shadow-2: 0 8px 24px rgba(1, 4, 9, 0.55);
   --radius-card: 8px;
   --radius-btn: 6px;
   --font-ui: "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -276,4 +279,92 @@ label { font-size: 0.8125rem; color: var(--muted); }
 @media (max-width: 375px) {
   .topbar { padding: var(--s1) var(--s1); }
   .btn { padding: var(--s1) 12px; }
+}
+
+/* ---------- Visual polish ---------- */
+
+/* Ambient depth: faint accent glow top-left, cool tint bottom-right */
+body {
+  background:
+    radial-gradient(900px 480px at 12% -8%, rgba(47, 129, 247, 0.08), transparent 65%),
+    radial-gradient(700px 500px at 105% 110%, rgba(63, 185, 80, 0.045), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+::selection { background: rgba(47, 129, 247, 0.35); color: var(--text); }
+
+/* Dark scrollbars that match the theme */
+* { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
+*::-webkit-scrollbar-thumb:hover { background: var(--muted); background-clip: content-box; }
+
+/* Cards and drawer read as elevated surfaces */
+.card, .auth-card { box-shadow: var(--shadow-1); }
+.drawer { box-shadow: -16px 0 40px rgba(1, 4, 9, 0.5); }
+
+/* Primary button: lift with a soft glow */
+.btn-primary { box-shadow: 0 2px 10px rgba(47, 129, 247, 0.35); }
+.btn-primary:hover:not(:disabled) { box-shadow: 0 4px 14px rgba(47, 129, 247, 0.5); }
+
+/* Inputs: focus feels deliberate */
+input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+
+/* Badges: soft fill, not just an outline */
+.badge { background: rgba(139, 148, 158, 0.08); }
+.badge.ok   { background: rgba(63, 185, 80, 0.12); }
+.badge.warn { background: rgba(210, 153, 34, 0.12); }
+.badge.err  { background: rgba(248, 81, 73, 0.12); }
+
+/* Brand mark: a small accent chip before the wordmark */
+.brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; }
+.brand::before {
+  content: ""; width: 12px; height: 12px; border-radius: 3px;
+  background: linear-gradient(135deg, var(--accent), var(--green));
+  box-shadow: 0 0 10px rgba(47, 129, 247, 0.6);
+}
+.brand.small::before { width: 10px; height: 10px; }
+
+/* Topbar floats above scrolling content */
+.topbar {
+  position: sticky; top: 0; z-index: 50;
+  background: rgba(22, 27, 34, 0.9);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+
+/* Auth page: centered glow behind the card */
+.auth-page {
+  background: radial-gradient(560px 320px at 50% 30%, rgba(47, 129, 247, 0.10), transparent 70%);
+}
+
+/* Tabs: active tab gets a faint pillar of accent */
+.tab { border-radius: var(--radius-btn) var(--radius-btn) 0 0; transition: color 120ms ease, background-color 120ms ease; }
+.tab.active { background: rgba(47, 129, 247, 0.08); }
+
+/* Method verbs: full colour code across all methods */
+.method-patch, .method-tag.method-patch { color: var(--purple); }
+.method-head, .method-tag.method-head,
+.method-options, .method-tag.method-options { color: var(--muted); }
+.method-tag { text-transform: uppercase; letter-spacing: 0.02em; }
+.method-tag.method-get { color: var(--green); }
+.method-tag.method-post { color: var(--amber); }
+.method-tag.method-put { color: var(--accent); }
+.method-tag.method-delete { color: var(--red); }
+
+/* Empty states look intentional, not unfinished */
+.empty-note {
+  display: block; border: 1px dashed var(--border);
+  border-radius: var(--radius-btn); padding: var(--s2);
+  text-align: center; margin-top: var(--s1);
+}
+
+/* History drawer slides in gently */
+@keyframes drawer-in { from { transform: translateX(24px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.drawer-backdrop { animation: fade-in 140ms ease; }
+.drawer { animation: drawer-in 180ms ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
